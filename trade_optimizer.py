@@ -39,6 +39,20 @@ MIN_BUCKET_SAMPLE = 5  # don't show/trust a bucket's win rate until it has at le
                         # (wallet_tracker.MIN_SAMPLE_SIZE) before treating a win rate as real
                         # signal instead of small-sample noise
 
+# Human-readable labels for the "By signal type" breakdown below (2026-11-10
+# fix) — the raw signal_type strings ("early_mover", "elite_mover") each
+# contain a literal underscore, and this report is sent to Telegram with
+# Markdown parse_mode, where "_" is a reserved italics delimiter. Printing
+# those raw strings into the message made Telegram's parser reject the
+# ENTIRE /optimize reply with a 400 every single time, unconditionally —
+# this is why /optimize was consistently failing regardless of what data
+# existed. Same labels trade_tracker.py already uses for this exact reason.
+SIGNAL_TYPE_LABELS = {
+    "consensus": "Consensus",
+    "early_mover": "Early Mover",
+    "elite_mover": "Elite Mover",
+}
+
 
 def _resolved_paper_trades() -> list[dict]:
     trades = risk_manager.get_all_trades()
@@ -137,10 +151,11 @@ def format_optimization_report() -> str:
     lines.append("*By signal type:*")
     by_type = analyze_by_signal_type()
     for signal_type, stats in sorted(by_type.items(), key=lambda kv: -kv[1]["total"]):
+        label = SIGNAL_TYPE_LABELS.get(signal_type, signal_type)
         if stats["total"] < MIN_BUCKET_SAMPLE:
-            lines.append(f"  {signal_type}: only {stats['total']} resolved — not enough yet")
+            lines.append(f"  {label}: only {stats['total']} resolved — not enough yet")
         else:
-            lines.append(f"  {signal_type}: {stats['wins']}/{stats['total']} ({stats['win_rate_pct']}%), "
+            lines.append(f"  {label}: {stats['wins']}/{stats['total']} ({stats['win_rate_pct']}%), "
                           f"avg P&L ${stats['avg_pnl']:+.2f}/unit")
 
     consensus_cutoffs = analyze_consensus_agreement_cutoffs()
