@@ -97,17 +97,27 @@ EARLY_MOVER_MIN_PRICE_MOVE_PTS = 15  # percentage points the price must have mov
                                       # applied alongside the wallet-quality bar, rather than
                                       # touching the price band itself (see note above).
 
-EARLY_MOVER_PRICE_BAND = (0.15, 0.85)  # LEFT UNCHANGED (2026-10-30 review) — trade_optimizer's
-                                         # Early-Movers-only price-band breakdown showed the
-                                         # 80-85% slice (6/6 resolved, +$0.20/unit) winning
+EARLY_MOVER_PRICE_BAND = (0.60, 0.85)  # LOWER BOUND RAISED from 0.15 (2026-11-15, Levi's
+                                         # explicit request). Supersedes the 2026-10-30 note below
+                                         # on a thinner sample (5-8 trades/bucket) that had pointed
+                                         # the other way. With more data now in (n=34 resolved
+                                         # Early Mover trades), /optimize's Early-Movers-only
+                                         # price-band breakdown showed a clean split at 60%: the
+                                         # 40-60% band was the one losing money (3/9, 33.3% win
+                                         # rate, avg P&L -$0.34/unit) while 60-80% (14/18, 77.8%,
+                                         # +$0.07/unit) and 80-85% (6/7, 85.7%, +$0.05/unit) were
+                                         # both solidly profitable. Raising the floor to 0.60 cuts
+                                         # exactly the losing sub-band and leaves the rest of the
+                                         # band (already confirmed fine on 2026-10-30) untouched.
+                                         # Prior note, for history: "LEFT UNCHANGED (2026-10-30
+                                         # review) — 80-85% slice (6/6, +$0.20/unit) winning
                                          # outright while 60-80% (5/8, -$0.18/unit) was the actual
-                                         # loser, so narrowing the top of this band would have cut
-                                         # the one part of it that's working. See
-                                         # EARLY_MOVER_MIN_RESOLVED/MIN_PRICE_MOVE_PTS above for
-                                         # the adjustment actually made instead. current price must
-                                         # stay inside this band — outside it,
-                                         # the market's already converged toward certainty and
-                                         # there's little room left to profit from entering now
+                                         # loser" — too thin a sample to hold up against the fuller
+                                         # picture above. Current price must stay inside this band —
+                                         # outside it, the market's already converged toward
+                                         # certainty and there's little room left to profit from
+                                         # entering now, or (below 60%) the data now shows this
+                                         # specific signal doesn't have enough edge priced in yet.
 
 
 def find_early_movers(all_positions: list, category_map: dict) -> list:
