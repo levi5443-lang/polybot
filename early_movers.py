@@ -97,44 +97,29 @@ EARLY_MOVER_MIN_PRICE_MOVE_PTS = 15  # percentage points the price must have mov
                                       # applied alongside the wallet-quality bar, rather than
                                       # touching the price band itself (see note above).
 
-EARLY_MOVER_PRICE_BAND = (0.60, 0.85)  # LOWER BOUND RAISED from 0.15 (2026-11-15, Levi's
-                                         # explicit request). Supersedes the 2026-10-30 note below
-                                         # on a thinner sample (5-8 trades/bucket) that had pointed
-                                         # the other way. With more data now in (n=34 resolved
-                                         # Early Mover trades), /optimize's Early-Movers-only
-                                         # price-band breakdown showed a clean split at 60%: the
-                                         # 40-60% band was the one losing money (3/9, 33.3% win
-                                         # rate, avg P&L -$0.34/unit) while 60-80% (14/18, 77.8%,
-                                         # +$0.07/unit) and 80-85% (6/7, 85.7%, +$0.05/unit) were
-                                         # both solidly profitable. Raising the floor to 0.60 cuts
-                                         # exactly the losing sub-band and leaves the rest of the
-                                         # band (already confirmed fine on 2026-10-30) untouched.
-                                         # Prior note, for history: "LEFT UNCHANGED (2026-10-30
-                                         # review) — 80-85% slice (6/6, +$0.20/unit) winning
-                                         # outright while 60-80% (5/8, -$0.18/unit) was the actual
-                                         # loser" — too thin a sample to hold up against the fuller
-                                         # picture above. Current price must stay inside this band —
-                                         # outside it, the market's already converged toward
-                                         # certainty and there's little room left to profit from
-                                         # entering now, or (below 60%) the data now shows this
-                                         # specific signal doesn't have enough edge priced in yet.
+# EARLY_MOVER_PRICE_BAND — REMOVED (2026-11-23, Levi's explicit request).
+# Was (0.60, 0.85), last changed 2026-11-15 (floor raised from 0.15).
+# Pulled entirely, along with Consensus's and Elite Mover's price gates,
+# to approach finding a winning strategy from a different angle rather
+# than continuing to tune price-band boundaries. Early Mover signals now
+# fire at any price once they clear the resolved-count/age/price-move
+# gates below and consensus_bot.py's own streak/ROI gate.
 
 
 def find_early_movers(all_positions: list, category_map: dict) -> list:
     """Returns a list of ConsensusSignal for positions where at least
     MIN_EARLY_MOVERS QUALIFYING wallets (see module docstring — resolved-
-    count gate, recent entry, meaningful favorable price move, price
-    still inside EARLY_MOVER_PRICE_BAND) are on the same side. Each
-    signal's .category is the real category (Sports, Politics, etc.) —
-    callers should present these as a distinct alert type, not mix them
-    into regular per-category consensus output.
+    count gate, recent entry, meaningful favorable price move; no price-band
+    filter anymore, see EARLY_MOVER_PRICE_BAND removal note above) are on
+    the same side. Each signal's .category is the real category (Sports,
+    Politics, etc.) — callers should present these as a distinct alert
+    type, not mix them into regular per-category consensus output.
     """
     qualifying_positions = []
     skipped_category = 0
     skipped_resolved = 0
     skipped_age = 0
     skipped_move = 0
-    skipped_band = 0
 
     for p in all_positions:
         # EXCLUDED_CATEGORIES filter (added 2026-10-15 — real bug fix,
@@ -168,22 +153,17 @@ def find_early_movers(all_positions: list, category_map: dict) -> list:
             skipped_move += 1
             continue
 
-        if not (EARLY_MOVER_PRICE_BAND[0] <= p.cur_price <= EARLY_MOVER_PRICE_BAND[1]):
-            skipped_band += 1
-            continue
-
         qualifying_positions.append(p)
 
     log.info(
-        "Early movers: %d/%d position(s) pass the price-based quality gate "
+        "Early movers: %d/%d position(s) pass the quality gate "
         "(excluded category [%d dropped], %d+ resolved [%d dropped], opened <= %dmin ago [%d dropped], "
-        "moved %d+pts in their favor [%d dropped], price in %d-%d%% band [%d dropped]).",
+        "moved %d+pts in their favor [%d dropped]).",
         len(qualifying_positions), len(all_positions),
         skipped_category,
         EARLY_MOVER_MIN_RESOLVED, skipped_resolved,
         EARLY_MOVER_MAX_POSITION_AGE_MINUTES, skipped_age,
         EARLY_MOVER_MIN_PRICE_MOVE_PTS, skipped_move,
-        round(EARLY_MOVER_PRICE_BAND[0] * 100), round(EARLY_MOVER_PRICE_BAND[1] * 100), skipped_band,
     )
 
     signals = compute_consensus(qualifying_positions, threshold=MIN_EARLY_MOVERS)
