@@ -50,25 +50,27 @@ from category_leaderboard import EXCLUDED_CATEGORIES
 
 TOP_N_ELITE = 5
 
-# ELITE_MOVER_MIN_PRICE — REMOVED (2026-11-23, Levi's explicit request).
-# Was 0.60 (a floor only, no upper bound), added 2026-11-04 on real data
-# showing the 0-60% price range was a severe loser for this signal (0-20%:
-# 0/16 trades, a total wipeout at -$1.00/unit; 20-40%: -$0.36/unit; 40-60%:
-# -$0.50/unit — versus 80-100%'s +$0.16/unit). Pulled entirely, along with
-# Consensus's and Early Mover's price gates, to approach finding a winning
-# strategy from a different angle rather than continuing to tune price
-# thresholds. Elite Mover now alerts/trades on any top-5 wallet's new
-# position at any price, subject only to wallet_tracker.passes_elite_trade_filter().
+ELITE_MOVER_MIN_PRICE = 0.60  # RESTORED 2026-12-15 (Levi's explicit request, wanting
+                               # trades back to pulling positive ROI%) at the same 0.60
+                               # floor it held before being removed 2026-11-23 to test a
+                               # different angle. Added 2026-11-04 on real data showing
+                               # the 0-60% price range was a severe loser for this signal
+                               # (0-20%: 0/16 trades, a total wipeout at -$1.00/unit;
+                               # 20-40%: -$0.36/unit; 40-60%: -$0.50/unit — versus
+                               # 80-100%'s +$0.16/unit). Floor only, no upper bound —
+                               # 80-100% is this signal's best-performing slice, not a
+                               # low-payout zone to avoid the way it is for
+                               # Consensus/Early Movers.
 
 
 def find_elite_moves(data: dict) -> list[dict]:
     """Returns a list of dicts, one per new position taken by a top-5
-    overall-ranked wallet this cycle (no price filter — see
-    ELITE_MOVER_MIN_PRICE removal note above): {wallet, rank, market_id,
-    market_question, outcome, size_usd, category, token_id, end_date,
-    cur_price, event_id}. Empty list if none. token_id/end_date/cur_price
-    are what let a move be turned into a tradeable ConsensusSignal
-    downstream (see consensus_bot.py's run_elite_movers).
+    overall-ranked wallet this cycle, priced at or above
+    ELITE_MOVER_MIN_PRICE: {wallet, rank, market_id, market_question,
+    outcome, size_usd, category, token_id, end_date, cur_price, event_id}.
+    Empty list if none. token_id/end_date/cur_price are what let a move be
+    turned into a tradeable ConsensusSignal downstream (see
+    consensus_bot.py's run_elite_movers).
     """
     wallet_rank = data["wallet_overall_rank"]
     category_map = data["category_map"]
@@ -77,6 +79,9 @@ def find_elite_moves(data: dict) -> list[dict]:
     for p in data.get("newly_observed_positions", []):
         rank = wallet_rank.get(p.wallet)
         if rank is None or rank > TOP_N_ELITE:
+            continue
+
+        if p.cur_price < ELITE_MOVER_MIN_PRICE:
             continue
 
         category = category_map.get(p.event_id, "Uncategorized")

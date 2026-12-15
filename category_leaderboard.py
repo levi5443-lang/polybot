@@ -45,15 +45,15 @@ EXCLUDED_CATEGORIES = ["Crypto"]
 # Threshold for a category-level consensus signal (out of TOP_N_PER_CATEGORY).
 CATEGORY_CONSENSUS_THRESHOLD = 4
 
-# CONSENSUS_PRICE_BAND — REMOVED (2026-11-23, Levi's explicit request).
-# Was (0.15, 0.85), added 2026-10-13: a Consensus signal only counted if
-# price was still inside that band (reasoning: a market already near 0 or
-# 1 has converged, so even a correct call pays little). Pulled entirely,
-# along with Early Mover's and Elite Mover's price gates, to approach
-# finding a winning strategy from a different angle rather than tuning
-# price-band boundaries further. Consensus signals now fire at any price
-# once they clear the 4-of-10 agreement threshold and the momentum/ROI
-# gate in consensus_bot.py's run_regular_consensus().
+# CONSENSUS_PRICE_BAND (added 2026-10-13, Levi's request; removed
+# 2026-11-23 to test a different angle; RESTORED 2026-12-15, Levi's
+# explicit request, wanting trades back to pulling positive ROI%). A
+# Consensus signal only counts if the current price is still inside this
+# band — a market already sitting near 0 or 1 has already converged
+# toward that outcome, so even a correct call pays little; there's no
+# real room left to profit from entering now, no matter how many top
+# wallets agree. Matches Early Movers' band for consistency.
+CONSENSUS_PRICE_BAND = (0.15, 0.85)
 
 # MERGE_PERIODS (added 2026-10-12, Levi's request): confirmed that
 # fetch_leaderboard() only ever returns ~50 wallets per call no matter what
@@ -210,9 +210,9 @@ def compute_category_consensus(data: dict, threshold: int = CATEGORY_CONSENSUS_T
 
     Returns a flat list of ConsensusSignal, each already labeled with its
     category and counted against that category's own wallet list (not the
-    global pool). No price-based filtering is applied here (CONSENSUS_PRICE_BAND
-    was removed 2026-11-23, Levi's explicit request) — every signal that
-    clears the agreement threshold is returned regardless of price.
+    global pool). Signals whose current price has already moved outside
+    CONSENSUS_PRICE_BAND are dropped — see that constant's own comment
+    for why.
     """
     import signal_momentum
 
@@ -234,6 +234,16 @@ def compute_category_consensus(data: dict, threshold: int = CATEGORY_CONSENSUS_T
             signal_momentum.record_and_get_momentum(s.market_id, s.outcome, s.count)
 
         cat_signals = compute_consensus(cat_positions, threshold=threshold)
+
+        before_band = len(cat_signals)
+        cat_signals = [
+            s for s in cat_signals
+            if CONSENSUS_PRICE_BAND[0] <= s.cur_price <= CONSENSUS_PRICE_BAND[1]
+        ]
+        if before_band != len(cat_signals):
+            log.info("  [%s] price-band filter: %d/%d signal(s) kept (%.0f-%.0f%% band)",
+                      cat, len(cat_signals), before_band,
+                      CONSENSUS_PRICE_BAND[0] * 100, CONSENSUS_PRICE_BAND[1] * 100)
 
         for s in cat_signals:
             s.category = cat  # already implied by construction, but explicit beats implicit
