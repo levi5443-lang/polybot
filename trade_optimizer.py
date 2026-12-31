@@ -193,6 +193,23 @@ def format_optimization_report() -> str:
                 lines.append(f"  {lo:.0%}-{hi:.0%}: {stats['wins']}/{stats['total']} ({stats['win_rate_pct']}%), "
                               f"avg P&L ${stats['avg_pnl']:+.2f}/unit")
 
+    # Consensus-only price band breakdown (added 2026-12-31, Levi's explicit
+    # request) — same reasoning as the Early Movers one above. Consensus
+    # was running at 52.2% win rate / -$0.25/unit avg P&L overall with no
+    # way to tell which part of its 15-85% band that loss concentrates in;
+    # the pooled breakdown can't isolate it since Consensus's trades sit in
+    # the same buckets as Early Mover's and Elite Mover's. This gives a
+    # direct, Consensus-specific read instead of guessing at a price-band
+    # fix from the pooled view.
+    consensus_price_bands = analyze_price_band(signal_type="consensus")
+    shown_any_consensus_band = any(v["total"] >= MIN_BUCKET_SAMPLE for v in consensus_price_bands.values())
+    if shown_any_consensus_band:
+        lines.append("\n*Consensus only — by entry price band:*")
+        for (lo, hi), stats in sorted(consensus_price_bands.items()):
+            if stats["total"] >= MIN_BUCKET_SAMPLE:
+                lines.append(f"  {lo:.0%}-{hi:.0%}: {stats['wins']}/{stats['total']} ({stats['win_rate_pct']}%), "
+                              f"avg P&L ${stats['avg_pnl']:+.2f}/unit")
+
     # Elite Mover-only price band breakdown (added 2026-11-03, same reasoning
     # as the Early Movers one above) — Elite Mover has no price-room filter
     # at all (see category_leaderboard.py / consensus_bot.py), so this is
@@ -208,7 +225,7 @@ def format_optimization_report() -> str:
                 lines.append(f"  {lo:.0%}-{hi:.0%}: {stats['wins']}/{stats['total']} ({stats['win_rate_pct']}%), "
                               f"avg P&L ${stats['avg_pnl']:+.2f}/unit")
 
-    if not shown_any_cutoff and not shown_any_band and not shown_any_em_band and not shown_any_em2_band:
+    if not shown_any_cutoff and not shown_any_band and not shown_any_em_band and not shown_any_consensus_band and not shown_any_em2_band:
         lines.append("\nNot enough resolved trades in any one bucket yet for the deeper "
                       "breakdowns — check back as more resolve.")
 
